@@ -64,18 +64,23 @@ export async function PUT(request) {
           return row;
         }
 
-        // Get current spend and impressions
-        const spend = parseFloat(row["Amount spent (INR)"] || row["Amount spent"] || 0);
+        // Get current impressions, clicks, and engagements (keep these unchanged)
         const currentImpressions = parseFloat(row["Impressions"] || 0);
+        const currentClicks = parseFloat(row["Clicks"] || 0);
+        const currentEngagements = parseFloat(row["Engagements"] || 0);
 
-        if (isNaN(spend) || spend <= 0) {
-          return row; // Skip rows with invalid spend
+        if (isNaN(currentImpressions) || currentImpressions <= 0) {
+          return row; // Skip rows with invalid impressions
         }
 
-        // Recalculate impressions based on new CPM
-        // Formula: CPM = (Spend / Impressions) × 1000
-        // Therefore: Impressions = (Spend / CPM) × 1000
-        const newImpressions = (spend / cpmValue) * 1000;
+        // Recalculate Spend based on new CPM and keep Impressions unchanged
+        // Formula: CPM = (Spend × 1000) / Impressions
+        // Therefore: Spend = (CPM × Impressions) / 1000
+        const newSpend = (cpmValue * currentImpressions) / 1000;
+
+        // Recalculate CPC based on new Spend (keep Clicks unchanged)
+        // Formula: CPC = Spend / Clicks
+        const newCPC = currentClicks > 0 ? newSpend / currentClicks : 0;
 
         // Create updated row
         const updatedRow = { ...row };
@@ -90,8 +95,32 @@ export async function PUT(request) {
           updatedRow["CPM"] = cpmValue;
         }
 
-        // Update Impressions
-        updatedRow["Impressions"] = newImpressions;
+        // Update Spend (recalculated based on new CPM)
+        if (row["Amount spent (INR)"]) {
+          updatedRow["Amount spent (INR)"] = newSpend;
+        } else if (row["Amount spent"]) {
+          updatedRow["Amount spent"] = newSpend;
+        } else {
+          updatedRow["Amount spent"] = newSpend;
+        }
+
+        // Keep Impressions unchanged
+        // (Already in row, no need to update)
+
+        // Keep Clicks unchanged
+        // (Already in row, no need to update)
+
+        // Keep Engagements unchanged
+        // (Already in row, no need to update)
+
+        // Update CPC (recalculated based on new Spend)
+        if (row["CPC (cost per click)"]) {
+          updatedRow["CPC (cost per click)"] = newCPC;
+        } else if (row["CPC"]) {
+          updatedRow["CPC"] = newCPC;
+        } else {
+          updatedRow["CPC"] = newCPC;
+        }
 
         campaignModified = true;
         totalRowsUpdated++;
